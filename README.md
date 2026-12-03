@@ -105,6 +105,10 @@ jj k8s pods myapp -e           # 进入容器中
 jj k8s pods myapp -s           # 简洁模式 (仅显示基本状态)`
 ```
 
+`jj k8s <pod-name> -w` 每 5 秒检查一次状态，并为状态为 `Running` 的 Pod 显示正在运行的容器内存合计（MiB）。采集通过 `kubectl exec` 读取容器 cgroup，需具备相应命名空间的 `pods/exec` 权限；容器需提供 `cat` 并允许读取 cgroup 文件。容器读取失败或采集超时会显示 `N/A`，部分成功时会显示成功的容器数。
+
+该值包含 cgroup 记账的缓存等内存，可能与 `kubectl top` 的 working set 不同；多容器合计不包含 Pod 沙箱等额外开销。
+
 > Note: local kubectl need to access your k8s cluster. 
 > You Can test by the following command line
 > kubectl get pods

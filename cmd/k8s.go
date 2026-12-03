@@ -388,6 +388,7 @@ func watchSpecificPods(podNames []string, namespace string) {
 	checkPodStatus := func() {
 		fmt.Printf("\r⏰ %s - 检查Pod状态...\n", time.Now().Format("15:04:05"))
 
+		var pods []watchedPod
 		for _, podName := range podNames {
 			// 使用带超时的 context 来避免 kubectl 命令卡住
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -406,27 +407,11 @@ func watchSpecificPods(podNames []string, namespace string) {
 				continue
 			}
 
-			fields := strings.Fields(line)
-			if len(fields) >= 3 {
-				ready := fields[1]
-				status := fields[2]
-				age := ""
-				if len(fields) >= 5 {
-					age = fields[4]
-				}
-
-				if status == "Running" && strings.Contains(ready, "/") {
-					readyParts := strings.Split(ready, "/")
-					if len(readyParts) == 2 && readyParts[0] == readyParts[1] {
-						fmt.Printf("✅ %s: %s (%s, Age: %s)\n", podName, status, ready, age)
-					} else {
-						fmt.Printf("⚠️  %s: %s (%s, Age: %s) - 未完全就绪\n", podName, status, ready, age)
-					}
-				} else {
-					fmt.Printf("❌ %s: %s (%s, Age: %s)\n", podName, status, ready, age)
-				}
+			if pod, ok := parseWatchedPod(line); ok {
+				pods = append(pods, pod)
 			}
 		}
+		printWatchedPods(pods, namespace)
 		fmt.Printf("\n" + strings.Repeat("-", 50) + "\n")
 	}
 
@@ -674,6 +659,7 @@ func watchPodStatus(namespace, labelSelector string) {
 		}
 
 		lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+		var pods []watchedPod
 		if len(lines) == 0 || lines[0] == "" {
 			fmt.Printf("⚠️  未找到匹配的Pod\n")
 		} else {
@@ -681,29 +667,12 @@ func watchPodStatus(namespace, labelSelector string) {
 				if line == "" {
 					continue
 				}
-				fields := strings.Fields(line)
-				if len(fields) >= 3 {
-					podName := fields[0]
-					ready := fields[1]
-					status := fields[2]
-					age := ""
-					if len(fields) >= 5 {
-						age = fields[4]
-					}
-
-					if status == "Running" && strings.Contains(ready, "/") {
-						readyParts := strings.Split(ready, "/")
-						if len(readyParts) == 2 && readyParts[0] == readyParts[1] {
-							fmt.Printf("✅ %s: %s (%s, Age: %s)\n", podName, status, ready, age)
-						} else {
-							fmt.Printf("⚠️  %s: %s (%s, Age: %s) - 未完全就绪\n", podName, status, ready, age)
-						}
-					} else {
-						fmt.Printf("❌ %s: %s (%s, Age: %s)\n", podName, status, ready, age)
-					}
+				if pod, ok := parseWatchedPod(line); ok {
+					pods = append(pods, pod)
 				}
 			}
 		}
+		printWatchedPods(pods, namespace)
 		fmt.Printf("\n" + strings.Repeat("-", 50) + "\n")
 	}
 
